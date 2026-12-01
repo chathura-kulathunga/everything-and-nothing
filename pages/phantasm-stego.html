@@ -1,0 +1,1011 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Phantasm // LSB Steganography Vault</title>
+    <style>
+        :root {
+            --bg-base: #030303;
+            --surface: #0a0a0a;
+            --surface-elevated: #111111;
+            --gold: #d4af37;
+            --gold-dim: rgba(212, 175, 55, 0.22);
+            --gold-glow: rgba(212, 175, 55, 0.45);
+            --rose: #8b0000;
+            --rose-bright: #ff2a4b;
+            --rose-glow: rgba(139, 0, 0, 0.6);
+            --text-main: #eaeaea;
+            --text-muted: #5a5a5a;
+        }
+
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+            font-family: 'Courier New', Courier, monospace;
+        }
+
+        body {
+            background-color: var(--bg-base);
+            color: var(--text-main);
+            min-height: 100vh;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            padding: 24px;
+            background-image: radial-gradient(circle at 50% 45%, #0e0e0e 0%, var(--bg-base) 100%);
+        }
+
+        .vault-shell {
+            width: 100%;
+            max-width: 960px;
+            background: var(--surface);
+            border: 1px solid var(--gold-dim);
+            border-radius: 6px;
+            box-shadow: 0 24px 60px rgba(0, 0, 0, 0.92), inset 0 0 24px rgba(212, 175, 55, 0.04);
+            display: flex;
+            flex-direction: column;
+            overflow: hidden;
+        }
+
+        /* --- Header --- */
+        .vault-header {
+            padding: 16px 24px;
+            background: rgba(0, 0, 0, 0.75);
+            border-bottom: 1px solid var(--gold-dim);
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            gap: 12px;
+        }
+
+        .brand-group {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+        }
+
+        .status-led {
+            width: 9px;
+            height: 9px;
+            border-radius: 50%;
+            background-color: var(--gold);
+            box-shadow: 0 0 10px var(--gold-glow);
+            transition: all 0.3s ease;
+        }
+
+        .status-led.alert {
+            background-color: var(--rose-bright);
+            box-shadow: 0 0 12px var(--rose-glow);
+        }
+
+        .vault-title {
+            color: var(--gold);
+            font-size: 0.95rem;
+            letter-spacing: 3px;
+            text-transform: uppercase;
+            font-weight: bold;
+        }
+
+        .vault-spec {
+            color: var(--text-muted);
+            font-size: 0.72rem;
+            letter-spacing: 1.5px;
+            text-transform: uppercase;
+        }
+
+        /* --- Main Workspace --- */
+        .vault-body {
+            display: grid;
+            grid-template-columns: 1.15fr 1fr;
+            min-height: 490px;
+        }
+
+        /* --- Left Column: Carrier Stage --- */
+        .stage-panel {
+            padding: 22px;
+            border-right: 1px solid var(--gold-dim);
+            display: flex;
+            flex-direction: column;
+            gap: 16px;
+            background: repeating-linear-gradient(
+                0deg,
+                rgba(212, 175, 55, 0.02) 0px,
+                rgba(212, 175, 55, 0.02) 1px,
+                transparent 1px,
+                transparent 28px
+            );
+        }
+
+        .stage-toolbar {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            gap: 10px;
+        }
+
+        .section-label {
+            font-size: 0.72rem;
+            color: var(--text-muted);
+            letter-spacing: 2px;
+            text-transform: uppercase;
+        }
+
+        .toolbar-actions {
+            display: flex;
+            gap: 8px;
+        }
+
+        .btn-mini {
+            background: transparent;
+            border: 1px solid var(--gold-dim);
+            color: var(--gold);
+            padding: 6px 10px;
+            font-size: 0.7rem;
+            letter-spacing: 1px;
+            text-transform: uppercase;
+            cursor: pointer;
+            transition: all 0.2s ease;
+        }
+
+        .btn-mini:hover {
+            background: rgba(212, 175, 55, 0.12);
+            border-color: var(--gold);
+        }
+
+        .btn-mini.xray-active {
+            border-color: var(--rose-bright);
+            color: var(--rose-bright);
+            background: rgba(139, 0, 0, 0.2);
+            box-shadow: 0 0 12px var(--rose-glow);
+        }
+
+        .dropzone {
+            flex-grow: 1;
+            min-height: 290px;
+            background: #050505;
+            border: 1px dashed var(--text-muted);
+            border-radius: 4px;
+            position: relative;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            overflow: hidden;
+            cursor: pointer;
+            transition: all 0.25s ease;
+        }
+
+        .dropzone:hover {
+            border-color: var(--gold);
+        }
+
+        .dropzone.drag-over {
+            border-color: var(--rose-bright);
+            background: rgba(139, 0, 0, 0.08);
+            box-shadow: inset 0 0 25px var(--rose-glow);
+        }
+
+        .dropzone-placeholder {
+            text-align: center;
+            padding: 20px;
+            pointer-events: none;
+        }
+
+        .dropzone-icon {
+            font-size: 2.2rem;
+            color: var(--gold-dim);
+            margin-bottom: 10px;
+        }
+
+        .dropzone-title {
+            font-size: 0.85rem;
+            color: var(--text-main);
+            letter-spacing: 2px;
+            text-transform: uppercase;
+            margin-bottom: 6px;
+        }
+
+        .dropzone-sub {
+            font-size: 0.72rem;
+            color: var(--text-muted);
+        }
+
+        #preview-canvas {
+            max-width: 100%;
+            max-height: 310px;
+            display: none;
+            object-fit: contain;
+            image-rendering: pixelated;
+        }
+
+        .xray-badge {
+            position: absolute;
+            top: 10px;
+            left: 10px;
+            background: rgba(139, 0, 0, 0.85);
+            color: var(--text-main);
+            font-size: 0.68rem;
+            letter-spacing: 1.5px;
+            padding: 4px 8px;
+            border: 1px solid var(--rose-bright);
+            display: none;
+            pointer-events: none;
+            text-transform: uppercase;
+        }
+
+        .telemetry-strip {
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            gap: 10px;
+        }
+
+        .metric-box {
+            background: rgba(0, 0, 0, 0.65);
+            border: 1px solid #1f1f1f;
+            padding: 8px 10px;
+        }
+
+        .metric-label {
+            font-size: 0.62rem;
+            color: var(--text-muted);
+            letter-spacing: 1px;
+            text-transform: uppercase;
+            margin-bottom: 4px;
+            display: block;
+        }
+
+        .metric-val {
+            font-size: 0.8rem;
+            color: var(--gold);
+            font-weight: bold;
+        }
+
+        /* --- Right Column: Crypto Controls --- */
+        .ops-panel {
+            padding: 22px;
+            display: flex;
+            flex-direction: column;
+            gap: 16px;
+            background: rgba(0, 0, 0, 0.35);
+        }
+
+        .mode-tabs {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 10px;
+        }
+
+        .tab-btn {
+            background: transparent;
+            border: 1px solid #262626;
+            color: var(--text-muted);
+            padding: 10px;
+            font-size: 0.78rem;
+            letter-spacing: 2px;
+            text-transform: uppercase;
+            cursor: pointer;
+            transition: all 0.2s ease;
+        }
+
+        .tab-btn:hover {
+            color: var(--text-main);
+            border-color: var(--gold-dim);
+        }
+
+        .tab-btn.active {
+            border-color: var(--gold);
+            color: var(--gold);
+            background: rgba(212, 175, 55, 0.08);
+            box-shadow: inset 0 0 12px rgba(212, 175, 55, 0.12);
+        }
+
+        .field-group {
+            display: flex;
+            flex-direction: column;
+            gap: 6px;
+        }
+
+        .field-label-row {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+
+        .field-input,
+        .field-textarea {
+            width: 100%;
+            background: #050505;
+            border: 1px solid #2a2a2a;
+            color: var(--text-main);
+            padding: 10px 12px;
+            font-size: 0.82rem;
+            outline: none;
+            transition: border-color 0.2s ease;
+        }
+
+        .field-input:focus,
+        .field-textarea:focus {
+            border-color: var(--gold);
+        }
+
+        .field-textarea {
+            min-height: 155px;
+            resize: none;
+            line-height: 1.5;
+        }
+
+        .field-textarea.extracted-ok {
+            border-color: var(--gold);
+            background: rgba(212, 175, 55, 0.04);
+            color: var(--gold);
+        }
+
+        .action-stack {
+            display: flex;
+            flex-direction: column;
+            gap: 10px;
+            margin-top: auto;
+        }
+
+        .btn-primary {
+            width: 100%;
+            background: transparent;
+            border: 1px solid var(--rose-bright);
+            color: var(--rose-bright);
+            padding: 12px;
+            font-size: 0.82rem;
+            font-weight: bold;
+            letter-spacing: 2.5px;
+            text-transform: uppercase;
+            cursor: pointer;
+            transition: all 0.2s ease;
+        }
+
+        .btn-primary:hover:not(:disabled) {
+            background: var(--rose);
+            border-color: var(--rose);
+            color: var(--text-main);
+            box-shadow: 0 0 18px var(--rose-glow);
+        }
+
+        .btn-primary:disabled {
+            border-color: #2a2a2a;
+            color: var(--text-muted);
+            cursor: not-allowed;
+        }
+
+        .btn-download {
+            width: 100%;
+            background: transparent;
+            border: 1px solid var(--gold);
+            color: var(--gold);
+            padding: 11px;
+            font-size: 0.78rem;
+            font-weight: bold;
+            letter-spacing: 2px;
+            text-transform: uppercase;
+            cursor: pointer;
+            transition: all 0.2s ease;
+            display: none;
+        }
+
+        .btn-download:hover {
+            background: var(--gold);
+            color: var(--bg-base);
+            box-shadow: 0 0 18px var(--gold-glow);
+        }
+
+        .btn-download.visible {
+            display: block;
+        }
+
+        /* --- Console Footer --- */
+        .console-bar {
+            padding: 12px 24px;
+            background: #020202;
+            border-top: 1px solid var(--gold-dim);
+            font-size: 0.76rem;
+            color: var(--text-muted);
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            gap: 12px;
+        }
+
+        .console-msg.ok {
+            color: var(--gold);
+        }
+
+        .console-msg.err {
+            color: var(--rose-bright);
+        }
+
+        #file-input {
+            display: none;
+        }
+
+        @media (max-width: 780px) {
+            .vault-body {
+                grid-template-columns: 1fr;
+            }
+
+            .stage-panel {
+                border-right: none;
+                border-bottom: 1px solid var(--gold-dim);
+            }
+        }
+    </style>
+</head>
+<body>
+
+    <div class="vault-shell">
+        <header class="vault-header">
+            <div class="brand-group">
+                <div class="status-led" id="status-led"></div>
+                <span class="vault-title">Phantasm // LSB Stego Vault</span>
+            </div>
+            <span class="vault-spec">24-Bit RGB Channel Injection</span>
+        </header>
+
+        <div class="vault-body">
+            <!-- Left Panel: Carrier Image & X-Ray -->
+            <section class="stage-panel">
+                <div class="stage-toolbar">
+                    <span class="section-label">Carrier Medium</span>
+                    <div class="toolbar-actions">
+                        <button class="btn-mini" id="btn-gen-carrier" type="button">Generate Carrier</button>
+                        <button class="btn-mini" id="btn-xray" type="button">LSB X-Ray: OFF</button>
+                    </div>
+                </div>
+
+                <div class="dropzone" id="dropzone">
+                    <input type="file" id="file-input" accept="image/png,image/jpeg,image/webp">
+                    <div class="dropzone-placeholder" id="placeholder">
+                        <div class="dropzone-icon">◈</div>
+                        <div class="dropzone-title">Drop Cover Image</div>
+                        <div class="dropzone-sub">PNG / JPG / WEBP — or click Generate Carrier</div>
+                    </div>
+                    <canvas id="preview-canvas"></canvas>
+                    <div class="xray-badge" id="xray-badge">Bit-Plane 0 // LSB Amplified</div>
+                </div>
+
+                <div class="telemetry-strip">
+                    <div class="metric-box">
+                        <span class="metric-label">Resolution</span>
+                        <span class="metric-val" id="meta-dim">-- x --</span>
+                    </div>
+                    <div class="metric-box">
+                        <span class="metric-label">Max Capacity</span>
+                        <span class="metric-val" id="meta-cap">0 B</span>
+                    </div>
+                    <div class="metric-box">
+                        <span class="metric-label">Footprint</span>
+                        <span class="metric-val" id="meta-usage">0.00%</span>
+                    </div>
+                </div>
+            </section>
+
+            <!-- Right Panel: Embed / Extract -->
+            <section class="ops-panel">
+                <div class="mode-tabs">
+                    <button class="tab-btn active" id="tab-embed" type="button">Embed</button>
+                    <button class="tab-btn" id="tab-extract" type="button">Extract</button>
+                </div>
+
+                <div class="field-group">
+                    <div class="field-label-row">
+                        <span class="section-label">Stream Passphrase (Optional)</span>
+                        <span class="section-label" id="cipher-tag">XOR-32</span>
+                    </div>
+                    <input
+                        type="password"
+                        class="field-input"
+                        id="passphrase-input"
+                        placeholder="Leave blank for unencrypted LSB..."
+                        autocomplete="off"
+                    >
+                </div>
+
+                <div class="field-group">
+                    <div class="field-label-row">
+                        <span class="section-label" id="payload-label">Secret Payload</span>
+                        <span class="section-label" id="byte-counter">0 BYTES</span>
+                    </div>
+                    <textarea
+                        class="field-textarea"
+                        id="payload-input"
+                        placeholder="Enter classified coordinates, notes, or keys to hide inside the carrier pixels..."
+                    ></textarea>
+                </div>
+
+                <div class="action-stack">
+                    <button class="btn-primary" id="btn-execute" type="button" disabled>Inject & Seal Carrier</button>
+                    <button class="btn-download" id="btn-download" type="button">Download Sealed PNG</button>
+                </div>
+            </section>
+        </div>
+
+        <footer class="console-bar">
+            <span class="console-msg" id="console-msg">&gt; Awaiting carrier image...</span>
+            <span id="console-hex">MAGIC: 0x41454753</span>
+        </footer>
+    </div>
+
+    <script>
+        // --- DOM Elements ---
+        const dropzone = document.getElementById('dropzone');
+        const fileInput = document.getElementById('file-input');
+        const placeholder = document.getElementById('placeholder');
+        const previewCanvas = document.getElementById('preview-canvas');
+        const previewCtx = previewCanvas.getContext('2d');
+        const xrayBadge = document.getElementById('xray-badge');
+
+        const btnGenCarrier = document.getElementById('btn-gen-carrier');
+        const btnXray = document.getElementById('btn-xray');
+        const tabEmbed = document.getElementById('tab-embed');
+        const tabExtract = document.getElementById('tab-extract');
+
+        const passphraseInput = document.getElementById('passphrase-input');
+        const payloadInput = document.getElementById('payload-input');
+        const payloadLabel = document.getElementById('payload-label');
+        const byteCounter = document.getElementById('byte-counter');
+
+        const btnExecute = document.getElementById('btn-execute');
+        const btnDownload = document.getElementById('btn-download');
+
+        const metaDim = document.getElementById('meta-dim');
+        const metaCap = document.getElementById('meta-cap');
+        const metaUsage = document.getElementById('meta-usage');
+        const consoleMsg = document.getElementById('console-msg');
+        const statusLed = document.getElementById('status-led');
+
+        // Offscreen native-resolution canvas to prevent visual scaling from altering pixel bits
+        const workCanvas = document.createElement('canvas');
+        const workCtx = workCanvas.getContext('2d', { willReadFrequently: true });
+
+        // --- Protocol Constants ---
+        const OUTER_MAGIC = [0x41, 0x45, 0x47, 0x53]; // "AEGS"
+        const INNER_MAGIC = [0x56, 0x45, 0x52, 0x59]; // "VERY"
+        const HEADER_BYTES = 9; // 4 magic + 1 flag + 4 uint32 length
+
+        let currentMode = 'embed';
+        let hasCarrier = false;
+        let isXray = false;
+        let maxCapacityBytes = 0;
+
+        // --- Logging Helper ---
+        function setConsole(text, type = '') {
+            consoleMsg.textContent = `> ${text}`;
+            consoleMsg.className = `console-msg ${type}`;
+            if (type === 'err') {
+                statusLed.classList.add('alert');
+            } else {
+                statusLed.classList.remove('alert');
+            }
+        }
+
+        function formatBytes(bytes) {
+            if (bytes < 1024) return `${bytes} B`;
+            if (bytes < 1048576) return `${(bytes / 1024).toFixed(1)} KB`;
+            return `${(bytes / 1048576).toFixed(2)} MB`;
+        }
+
+        // --- Lightweight Deterministic XOR Stream Cipher (Offline-safe) ---
+        function initCipherState(passphrase) {
+            let hash = 2166136261;
+            for (let i = 0; i < passphrase.length; i++) {
+                hash ^= passphrase.charCodeAt(i);
+                hash = Math.imul(hash, 16777619);
+            }
+            return { s: (hash >>> 0) || 0x9E3779B9 };
+        }
+
+        function nextKeyByte(state) {
+            state.s ^= state.s << 13;
+            state.s ^= state.s >>> 17;
+            state.s ^= state.s << 5;
+            return (state.s >>> 0) & 0xFF;
+        }
+
+        function xorCipher(bytes, passphrase) {
+            if (!passphrase) return bytes;
+            const state = initCipherState(passphrase);
+            const result = new Uint8Array(bytes.length);
+            for (let i = 0; i < bytes.length; i++) {
+                result[i] = bytes[i] ^ nextKeyByte(state);
+            }
+            return result;
+        }
+
+        // --- Preview & LSB Bit-Plane X-Ray Renderer ---
+        function renderPreview() {
+            if (!hasCarrier) return;
+
+            previewCanvas.width = workCanvas.width;
+            previewCanvas.height = workCanvas.height;
+
+            if (!isXray) {
+                previewCtx.drawImage(workCanvas, 0, 0);
+                xrayBadge.style.display = 'none';
+                return;
+            }
+
+            // Amplify Bit-Plane 0 (Least Significant Bit) for forensic inspection
+            const src = workCtx.getImageData(0, 0, workCanvas.width, workCanvas.height);
+            const out = previewCtx.createImageData(workCanvas.width, workCanvas.height);
+            const s = src.data;
+            const d = out.data;
+
+            for (let i = 0; i < s.length; i += 4) {
+                const rBit = s[i] & 1;
+                const gBit = s[i + 1] & 1;
+                const bBit = s[i + 2] & 1;
+                const weight = rBit + gBit + bBit;
+
+                if (weight === 0) {
+                    d[i] = 5;
+                    d[i + 1] = 5;
+                    d[i + 2] = 5;
+                } else if (weight === 3) {
+                    // Gold highlight where all 3 LSBs are active
+                    d[i] = 212;
+                    d[i + 1] = 175;
+                    d[i + 2] = 55;
+                } else {
+                    // Rose-red forensic noise
+                    d[i] = 190 + (rBit * 65);
+                    d[i + 1] = 15 + (gBit * 20);
+                    d[i + 2] = 35 + (bBit * 30);
+                }
+                d[i + 3] = 255;
+            }
+
+            previewCtx.putImageData(out, 0, 0);
+            xrayBadge.style.display = 'block';
+        }
+
+        function updateCapacityMetrics() {
+            const payloadBytes = new TextEncoder().encode(payloadInput.value).length;
+            byteCounter.textContent = `${payloadBytes} BYTES`;
+
+            if (!hasCarrier || maxCapacityBytes <= 0) {
+                metaUsage.textContent = '0.00%';
+                return;
+            }
+
+            const totalNeeded = payloadBytes + HEADER_BYTES + INNER_MAGIC.length;
+            const pct = Math.min(100, (totalNeeded / maxCapacityBytes) * 100);
+            metaUsage.textContent = `${pct.toFixed(2)}%`;
+            metaUsage.style.color = pct > 90 ? 'var(--rose-bright)' : 'var(--gold)';
+        }
+
+        // --- Load Image into Working Canvas ---
+        function loadCarrierImage(img, label) {
+            workCanvas.width = img.naturalWidth || img.width;
+            workCanvas.height = img.naturalHeight || img.height;
+            workCtx.imageSmoothingEnabled = false;
+            workCtx.clearRect(0, 0, workCanvas.width, workCanvas.height);
+            workCtx.drawImage(img, 0, 0);
+
+            hasCarrier = true;
+            maxCapacityBytes = Math.floor((workCanvas.width * workCanvas.height * 3) / 8) - (HEADER_BYTES + INNER_MAGIC.length);
+
+            placeholder.style.display = 'none';
+            previewCanvas.style.display = 'block';
+            btnExecute.disabled = false;
+            btnDownload.classList.remove('visible');
+
+            metaDim.textContent = `${workCanvas.width} x ${workCanvas.height}`;
+            metaCap.textContent = formatBytes(Math.max(0, maxCapacityBytes));
+
+            renderPreview();
+            updateCapacityMetrics();
+            setConsole(`Carrier loaded: ${label} (${formatBytes(maxCapacityBytes)} available).`, 'ok');
+        }
+
+        // --- Procedural Obsidian Carrier Generator ---
+        function generateSyntheticCarrier() {
+            const w = 640;
+            const h = 400;
+            workCanvas.width = w;
+            workCanvas.height = h;
+
+            // Base obsidian gradient
+            const grad = workCtx.createRadialGradient(w * 0.5, h * 0.5, 20, w * 0.5, h * 0.5, w * 0.65);
+            grad.addColorStop(0, '#171214');
+            grad.addColorStop(1, '#040404');
+            workCtx.fillStyle = grad;
+            workCtx.fillRect(0, 0, w, h);
+
+            // Subtle tactical geometric rings & contours
+            workCtx.strokeStyle = 'rgba(212, 175, 55, 0.25)';
+            workCtx.lineWidth = 1;
+            for (let r = 35; r <= 220; r += 35) {
+                workCtx.beginPath();
+                workCtx.arc(w / 2, h / 2, r, 0, Math.PI * 2);
+                workCtx.stroke();
+            }
+
+            // Diagonal rose-gem fracture lines
+            workCtx.strokeStyle = 'rgba(139, 0, 0, 0.35)';
+            for (let i = 0; i < 18; i++) {
+                workCtx.beginPath();
+                workCtx.moveTo(Math.random() * w, Math.random() * h);
+                workCtx.lineTo(Math.random() * w, Math.random() * h);
+                workCtx.stroke();
+            }
+
+            // Subtle high-frequency dithering noise (makes LSB insertion statistically cleaner)
+            const imgData = workCtx.getImageData(0, 0, w, h);
+            const d = imgData.data;
+            for (let i = 0; i < d.length; i += 4) {
+                const grain = Math.floor(Math.random() * 14);
+                d[i] = Math.min(255, d[i] + grain);
+                d[i + 1] = Math.min(255, d[i + 1] + grain);
+                d[i + 2] = Math.min(255, d[i + 2] + grain);
+                d[i + 3] = 255;
+            }
+            workCtx.putImageData(imgData, 0, 0);
+
+            hasCarrier = true;
+            maxCapacityBytes = Math.floor((w * h * 3) / 8) - (HEADER_BYTES + INNER_MAGIC.length);
+
+            placeholder.style.display = 'none';
+            previewCanvas.style.display = 'block';
+            btnExecute.disabled = false;
+            btnDownload.classList.remove('visible');
+
+            metaDim.textContent = `${w} x ${h}`;
+            metaCap.textContent = formatBytes(maxCapacityBytes);
+
+            renderPreview();
+            updateCapacityMetrics();
+            setConsole('Synthetic obsidian carrier synthesized. Ready for LSB injection.', 'ok');
+        }
+
+        // --- LSB Bit Packing & Unpacking ---
+        function embedPayload() {
+            const text = payloadInput.value;
+            if (!text.length) {
+                setConsole('Payload buffer is empty. Enter text to inject.', 'err');
+                return;
+            }
+
+            const msgBytes = new TextEncoder().encode(text);
+            if (msgBytes.length > maxCapacityBytes) {
+                setConsole(`Payload exceeds carrier capacity (${formatBytes(maxCapacityBytes)} max).`, 'err');
+                return;
+            }
+
+            // Flatten alpha onto opaque obsidian to prevent premultiplied alpha bit corruption
+            const tempCanvas = document.createElement('canvas');
+            tempCanvas.width = workCanvas.width;
+            tempCanvas.height = workCanvas.height;
+            const tempCtx = tempCanvas.getContext('2d');
+            tempCtx.fillStyle = '#050505';
+            tempCtx.fillRect(0, 0, tempCanvas.width, tempCanvas.height);
+            tempCtx.drawImage(workCanvas, 0, 0);
+            workCtx.drawImage(tempCanvas, 0, 0);
+
+            // Construct inner payload: INNER_MAGIC + UTF-8 message
+            const innerPlain = new Uint8Array(INNER_MAGIC.length + msgBytes.length);
+            innerPlain.set(INNER_MAGIC, 0);
+            innerPlain.set(msgBytes, INNER_MAGIC.length);
+
+            const pass = passphraseInput.value;
+            const isEncrypted = pass.length > 0;
+            const innerFinal = isEncrypted ? xorCipher(innerPlain, pass) : innerPlain;
+
+            // Construct full bitstream: OUTER_MAGIC (4) + FLAGS (1) + LENGTH (4) + INNER
+            const packet = new Uint8Array(HEADER_BYTES + innerFinal.length);
+            packet.set(OUTER_MAGIC, 0);
+            packet[4] = isEncrypted ? 0x01 : 0x00;
+
+            const len = innerFinal.length;
+            packet[5] = (len >>> 24) & 0xFF;
+            packet[6] = (len >>> 16) & 0xFF;
+            packet[7] = (len >>> 8) & 0xFF;
+            packet[8] = len & 0xFF;
+            packet.set(innerFinal, HEADER_BYTES);
+
+            // Inject bits into RGB channels (skip Alpha)
+            const imgData = workCtx.getImageData(0, 0, workCanvas.width, workCanvas.height);
+            const data = imgData.data;
+            const totalBits = packet.length * 8;
+            let bitIdx = 0;
+
+            for (let i = 0; i < data.length && bitIdx < totalBits; i++) {
+                if ((i + 1) % 4 === 0) {
+                    data[i] = 255;
+                    continue;
+                }
+                const bytePos = Math.floor(bitIdx / 8);
+                const bitOffset = 7 - (bitIdx % 8);
+                const bit = (packet[bytePos] >> bitOffset) & 1;
+                data[i] = (data[i] & 0xFE) | bit;
+                bitIdx++;
+            }
+
+            workCtx.putImageData(imgData, 0, 0);
+            renderPreview();
+            btnDownload.classList.add('visible');
+
+            const encLabel = isEncrypted ? 'XOR-encrypted' : 'raw';
+            setConsole(`Injected ${packet.length} bytes (${totalBits} bits, ${encLabel}). Carrier sealed.`, 'ok');
+        }
+
+        function readBitRange(data, startByte, byteCount) {
+            const out = new Uint8Array(byteCount);
+            const startBit = startByte * 8;
+            const endBit = (startByte + byteCount) * 8;
+            let channelBit = 0;
+
+            for (let i = 0; i < data.length && channelBit < endBit; i++) {
+                if ((i + 1) % 4 === 0) continue;
+                if (channelBit >= startBit) {
+                    const relBit = channelBit - startBit;
+                    const bytePos = Math.floor(relBit / 8);
+                    const bitOffset = 7 - (relBit % 8);
+                    out[bytePos] |= ((data[i] & 1) << bitOffset);
+                }
+                channelBit++;
+            }
+            return out;
+        }
+
+        function extractPayload() {
+            const imgData = workCtx.getImageData(0, 0, workCanvas.width, workCanvas.height);
+            const data = imgData.data;
+
+            // Read 9-byte outer header
+            const header = readBitRange(data, 0, HEADER_BYTES);
+
+            for (let i = 0; i < 4; i++) {
+                if (header[i] !== OUTER_MAGIC[i]) {
+                    payloadInput.value = '';
+                    payloadInput.classList.remove('extracted-ok');
+                    setConsole('No AEGS steganographic signature detected in this image.', 'err');
+                    return;
+                }
+            }
+
+            const isEncrypted = header[4] === 0x01;
+            const innerLen = (
+                ((header[5] << 24) >>> 0) +
+                (header[6] << 16) +
+                (header[7] << 8) +
+                header[8]
+            );
+
+            if (innerLen < INNER_MAGIC.length || innerLen > maxCapacityBytes + INNER_MAGIC.length) {
+                setConsole('Corrupted payload length header. Image may have been re-compressed.', 'err');
+                return;
+            }
+
+            const pass = passphraseInput.value;
+            if (isEncrypted && !pass) {
+                setConsole('Payload is passphrase-locked. Enter the decryption key and retry.', 'err');
+                return;
+            }
+
+            const rawInner = readBitRange(data, HEADER_BYTES, innerLen);
+            const decryptedInner = isEncrypted ? xorCipher(rawInner, pass) : rawInner;
+
+            // Verify inner magic
+            for (let i = 0; i < INNER_MAGIC.length; i++) {
+                if (decryptedInner[i] !== INNER_MAGIC[i]) {
+                    payloadInput.value = '';
+                    payloadInput.classList.remove('extracted-ok');
+                    setConsole('Decryption failed // Invalid passphrase.', 'err');
+                    return;
+                }
+            }
+
+            const msgBytes = decryptedInner.slice(INNER_MAGIC.length);
+            const decodedText = new TextDecoder().decode(msgBytes);
+
+            payloadInput.value = decodedText;
+            payloadInput.classList.add('extracted-ok');
+            updateCapacityMetrics();
+            setConsole(`Extracted ${msgBytes.length} bytes cleanly from carrier bit-plane.`, 'ok');
+        }
+
+        // --- Mode Switching ---
+        function setMode(mode) {
+            currentMode = mode;
+            payloadInput.classList.remove('extracted-ok');
+
+            if (mode === 'embed') {
+                tabEmbed.classList.add('active');
+                tabExtract.classList.remove('active');
+                payloadLabel.textContent = 'Secret Payload';
+                payloadInput.readOnly = false;
+                payloadInput.placeholder = 'Enter classified coordinates, notes, or keys to hide inside the carrier pixels...';
+                btnExecute.textContent = 'Inject & Seal Carrier';
+            } else {
+                tabExtract.classList.add('active');
+                tabEmbed.classList.remove('active');
+                payloadLabel.textContent = 'Extracted Output';
+                payloadInput.readOnly = true;
+                payloadInput.value = '';
+                payloadInput.placeholder = 'Click Scan & Extract to pull hidden data from the loaded PNG...';
+                btnExecute.textContent = 'Scan & Extract Payload';
+                btnDownload.classList.remove('visible');
+            }
+            updateCapacityMetrics();
+        }
+
+        // --- File Handling ---
+        function handleFile(file) {
+            if (!file || !file.type.startsWith('image/')) {
+                setConsole('Invalid file type. Drop a PNG, JPG, or WEBP image.', 'err');
+                return;
+            }
+
+            const reader = new FileReader();
+            reader.onload = (e) => {
+                const img = new Image();
+                img.onload = () => loadCarrierImage(img, file.name);
+                img.src = e.target.result;
+            };
+            reader.readAsDataURL(file);
+        }
+
+        // --- Event Listeners ---
+        dropzone.addEventListener('click', () => fileInput.click());
+        fileInput.addEventListener('change', (e) => handleFile(e.target.files[0]));
+
+        ['dragenter', 'dragover'].forEach((evt) => {
+            dropzone.addEventListener(evt, (e) => {
+                e.preventDefault();
+                dropzone.classList.add('drag-over');
+            });
+        });
+
+        ['dragleave', 'drop'].forEach((evt) => {
+            dropzone.addEventListener(evt, (e) => {
+                e.preventDefault();
+                dropzone.classList.remove('drag-over');
+            });
+        });
+
+        dropzone.addEventListener('drop', (e) => {
+            if (e.dataTransfer.files.length) {
+                handleFile(e.dataTransfer.files[0]);
+            }
+        });
+
+        btnGenCarrier.addEventListener('click', generateSyntheticCarrier);
+
+        btnXray.addEventListener('click', () => {
+            isXray = !isXray;
+            btnXray.textContent = isXray ? 'LSB X-Ray: ON' : 'LSB X-Ray: OFF';
+            btnXray.classList.toggle('xray-active', isXray);
+            renderPreview();
+        });
+
+        tabEmbed.addEventListener('click', () => setMode('embed'));
+        tabExtract.addEventListener('click', () => setMode('extract'));
+
+        payloadInput.addEventListener('input', updateCapacityMetrics);
+
+        btnExecute.addEventListener('click', () => {
+            if (!hasCarrier) return;
+            if (currentMode === 'embed') {
+                embedPayload();
+            } else {
+                extractPayload();
+            }
+        });
+
+        btnDownload.addEventListener('click', () => {
+            const link = document.createElement('a');
+            link.download = `phantasm_carrier_${Date.now()}.png`;
+            link.href = workCanvas.toDataURL('image/png');
+            link.click();
+            setConsole('Lossless PNG carrier exported. Drop it back in Extract mode to verify.', 'ok');
+        });
+    </script>
+</body>
+</html>
